@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tic-Tac-Toe — PvP & PvC (Easy/Med/Hard) with Scores & Sounds</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --panel:#0b1220;
+    --accent:#06b6d4;
+    --accent-2:#7c3aed;
+    --muted:#94a3b8;
+    --cell:#0f1728;
+    --win:#16a34a;
+    --lose:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(180deg,var(--bg), #07101a);
+    color:#e6eef6;
+    font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+    padding:28px;
+  }
+
+  .wrap{
+    width:100%;
+    max-width:1100px;
+    display:grid;
+    grid-template-columns: 360px 1fr;
+    gap:28px;
+    align-items:start;
+  }
+
+  .panel{
+    background: linear-gradient(180deg,var(--panel), #06101a);
+    padding:18px;
+    border-radius:12px;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+  }
+
+  header.app-header{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px;
+  }
+
+  .brand{
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .logo{
+    width:46px;height:46px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;
+    color:#021019;font-weight:700;box-shadow:0 6px 18px rgba(12,32,50,0.35)
+  }
+  h1{font-size:1.05rem;margin:0}
+  .muted{color:var(--muted);font-size:0.9rem}
+
+  /* controls */
+  .controls{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .modes{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    padding:8px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:600;
+    background:rgba(255,255,255,0.03);color:inherit;
+    transition:transform .12s, background .15s, box-shadow .12s;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.active{ background: linear-gradient(90deg,var(--accent),var(--accent-2)); color:#021019 }
+
+  .choose{
+    display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  }
+
+  /* scoreboard */
+  .score{
+    display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02)
+  }
+  .score-item{display:flex;flex-direction:column;align-items:center}
+  .score-item strong{font-size:1.3rem}
+
+  /* board area */
+  .game-area{
+    display:flex;flex-direction:column;gap:18px;
+  }
+  .board-wrap{
+    display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap;
+    padding:18px;border-radius:12px;background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  }
+
+  .board{
+    width: min(420px, 70vmin);
+    height: min(420px, 70vmin);
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    grid-template-rows: repeat(3,1fr);
+    gap:10px;
+  }
+
+  .cell{
+    background: var(--cell);
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:800;
+    font-size:clamp(28px, 8vmin, 72px);
+    color:linear-gradient(90deg,#fff,#cfeffd);
+    user-select:none;
+    cursor:pointer;
+    transition: transform .12s ease, box-shadow .12s, background .15s;
+    box-shadow: inset 0 -3px 8px rgba(0,0,0,0.6), 0 6px 18px rgba(2,6,23,0.45);
+  }
+  .cell:hover{ transform: translateY(-4px); box-shadow: 0 12px 28px rgba(2,6,23,0.6) }
+  .cell.disabled{ cursor:default; opacity:0.9; transform:none }
+
+  /* X / O styles */
+  .mark-x{ color:#fff; text-shadow: 0 6px 22px rgba(10,20,30,0.65) }
+  .mark-o{ color: #7c3aed; text-shadow: 0 6px 22px rgba(12,10,30,0.55) }
+
+  /* winning highlight */
+  .win { outline: 4px solid rgba(22,163,74,0.12); box-shadow: 0 12px 28px rgba(22,163,74,0.12); }
+  .win .cell { transform:scale(1.03); }
+
+  .status{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border-radius:8px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));
+  }
+  .status .current{font-weight:700}
+  .actions{display:flex;gap:8px}
+
+  /* small & responsive */
+  .small{font-size:0.9rem;padding:7px 10px;border-radius:8px}
+  @media (max-width:980px){
+    .wrap{grid-template-columns: 1fr; padding:12px}
+    .panel{order:2}
+    .game-area{order:1}
+  }
+
+  /* subtle animation when mark appears */
+  .cell .inner{
+    transform: scale(.2);
+    transition: transform .18s cubic-bezier(.2,.9,.2,1);
+  }
+  .cell.played .inner{ transform: scale(1) }
+
+  /* footer note */
+  .note{color:var(--muted);font-size:0.9rem;text-align:center;margin-top:8px}
+
+  /* difficulty radio group */
+  .difficulty{display:flex;gap:8px}
+  .hint { color: var(--muted); font-size:0.85rem; margin-top:6px;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+
+    <!-- Left panel: controls & scoreboard -->
+    <aside class="panel" aria-label="controls and scores">
+      <div class="app-header">
+        <div class="brand">
+          <div class="logo">TT</div>
+          <div>
+            <h1>Tic-Tac-Toe</h1>
+            <div class="muted">PvP & PvC • Easy/Medium/Hard</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <div class="muted">Mode</div>
+          <div class="modes" role="tablist" aria-label="Game mode">
+            <button id="mode-pvp" class="btn active" role="tab" aria-selected="true">Player vs Player</button>
+            <button id="mode-pvc" class="btn" role="tab" aria-selected="false">Player vs Computer</button>
+          </div>
+        </div>
+
+        <div class="choose" id="chooseSymbolWrap">
+          <div class="muted">Choose your symbol</div>
+          <div>
+            <button id="symX" class="btn active">X</button>
+            <button id="symO" class="btn">O</button>
+          </div>
+          <div class="muted" style="width:100%">*Only for PvC — player chooses symbol, computer plays the opposite</div>
+        </div>
+
+        <div id="difficultyWrap" style="display:none">
+          <div class="muted">Difficulty (PvC)</div>
+          <div class="difficulty" role="radiogroup" aria-label="Difficulty">
+            <button data-diff="easy" class="btn diff-btn">Easy</button>
+            <button data-diff="medium" class="btn diff-btn active">Medium</button>
+            <button data-diff="hard" class="btn diff-btn">Hard</button>
+          </div>
+          <div class="hint">Easy = random. Medium = mix of random & optimal. Hard = perfect (Minimax).</div>
+        </div>
+
+        <div class="score">
+          <div class="score-item">
+            <div class="muted">Player X</div>
+            <strong id="scoreX">0</strong>
+          </div>
+          <div class="score-item">
+            <div class="muted">Draws</div>
+            <strong id="scoreD">0</strong>
+          </div>
+          <div class="score-item">
+            <div class="muted">Player O</div>
+            <strong id="scoreO">0</strong>
+          </div>
+        </div>
+
+        <div class="muted">Quick actions</div>
+        <div style="display:flex;gap:8px">
+          <button id="btnResetRound" class="btn small">Reset Round (R)</button>
+          <button id="btnResetAll" class="btn small">Reset All (A)</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+          <label style="display:flex;gap:8px;align-items:center" title="Toggle sound">
+            <input id="soundToggle" type="checkbox" checked /> <span class="muted"> Sound</span>
+          </label>
+          <div style="flex:1"></div>
+          <button id="btnUndo" class="btn small" disabled title="Undo (not implemented)">Undo</button>
+        </div>
+
+        <div class="note">Hints: Click a cell to play. Keyboard: R = reset round, A = reset all.</div>
+      </div>
+    </aside>
+
+    <!-- Right area: board and status -->
+    <main class="game-area">
+      <div class="panel board-wrap">
+        <div class="status" role="status" aria-live="polite">
+          <div>
+            <div class="muted">Turn</div>
+            <div class="current" id="turnLabel">X</div>
+          </div>
+          <div class="actions">
+            <div class="muted">Round</div>
+            <div id="roundCount" style="font-weight:700">1</div>
+          </div>
+        </div>
+
+        <div class="board" id="board" role="grid" aria-label="Tic tac toe board">
+          <!-- 9 cells generated by JS -->
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+          <button id="btnNext" class="btn small">Next Round</button>
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-top:8px;color:var(--muted)">Built with JS • Hard = unbeatable Minimax</div>
+    </main>
+
+  </div>
+
+<script>
+/*
+  Advanced Tic-Tac-Toe
+  - PvP & PvC
+  - PvC difficulties: easy (random), medium (mix), hard (minimax)
+  - Scoreboard persists in localStorage
+  - Sound effects via WebAudio
+  - Single-file, responsive
+*/
+
+/* ---------------------------
+   Helpers & Sound (WebAudio)
+----------------------------*/
+const AudioEngine = (() => {
+  let ctx = null;
+  function ensureCtx(){
+    if(!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    return ctx;
+  }
+  // simple beep
+  function beep(freq=440, time=0.09, type='sine', gain=0.08){
+    const c = ensureCtx();
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.value = gain;
+    o.connect(g);
+    g.connect(c.destination);
+    o.start();
+    o.stop(c.currentTime + time);
+  }
+  // short click sound
+  function clickSound(){
+    beep(800, 0.06, 'square', 0.06);
+  }
+  function winSound(){
+    // triad of ascending beeps
+    beep(520,0.12,'sine',0.09);
+    setTimeout(()=>beep(660,0.12,'sine',0.09),120);
+    setTimeout(()=>beep(820,0.14,'sine',0.10),260);
+  }
+  function drawSound(){
+    // descending minor
+    beep(420,0.08,'sine',0.08);
+    setTimeout(()=>beep(360,0.08,'sine',0.08),90);
+  }
+  return { clickSound, winSound, drawSound };
+})();
+
+/* ---------------------------
+   DOM refs
+----------------------------*/
+const boardEl = document.getElementById('board');
+const modePVP = document.getElementById('mode-pvp');
+const modePVC = document.getElementById('mode-pvc');
+const symX = document.getElementById('symX');
+const symO = document.getElementById('symO');
+const chooseSymbolWrap = document.getElementById('chooseSymbolWrap');
+const difficultyWrap = document.getElementById('difficultyWrap');
+const diffBtns = Array.from(document.querySelectorAll('.diff-btn'));
+const turnLabel = document.getElementById('turnLabel');
+const scoreX = document.getElementById('scoreX');
+const scoreO = document.getElementById('scoreO');
+const scoreD = document.getElementById('scoreD');
+const btnResetRound = document.getElementById('btnResetRound');
+const btnResetAll = document.getElementById('btnResetAll');
+const btnNext = document.getElementById('btnNext');
+const roundCountEl = document.getElementById('roundCount');
+const soundToggle = document.getElementById('soundToggle');
+
+/* ---------------------------
+   Game State
+----------------------------*/
+let board = Array(9).fill(null); // null | 'X' | 'O'
+let current = 'X';                // who's turn
+let mode = 'pvp';                 // 'pvp' | 'pvc'
+let playerSymbol = 'X';           // when pvc, player's symbol
+let computerSymbol = 'O';
+let round = 1;
+let scores = { X:0, O:0, D:0 };
+let difficulty = 'medium'; // 'easy'|'medium'|'hard'
+const wins = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+/* ---------------------------
+   Persistence: localStorage
+----------------------------*/
+const STORAGE_KEY = 'ttt_scores_v1';
+function loadScores(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const o = JSON.parse(raw);
+      scores = o.scores || scores;
+      round = o.round || round;
+      difficulty = o.difficulty || difficulty;
+      playerSymbol = o.playerSymbol || playerSymbol;
+      computerSymbol = (playerSymbol === 'X' ? 'O' : 'X');
+    }
+  } catch(e){ console.warn('Could not load scores:', e) }
+}
+function saveScores(){
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      scores, round, difficulty, playerSymbol
+    }));
+  } catch(e){ /* ignore */ }
+}
+
+/* ---------------------------
+   Board UI creation & render
+----------------------------*/
+function createBoard(){
+  boardEl.innerHTML = '';
+  for(let i=0;i<9;i++){
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.idx = i;
+    cell.setAttribute('role','button');
+    cell.setAttribute('aria-label','Cell ' + (i+1));
+    cell.innerHTML = '<div class="inner"></div>';
+    cell.addEventListener('click', onCellClick);
+    boardEl.appendChild(cell);
+  }
+}
+
+function renderBoard(){
+  const cells = boardEl.querySelectorAll('.cell');
+  cells.forEach((c,i) => {
+    c.classList.remove('played','mark-x','mark-o','disabled','win');
+    const inner = c.querySelector('.inner');
+    inner.textContent = board[i] || '';
+    if(board[i]){
+      c.classList.add('played', board[i] === 'X' ? 'mark-x' : 'mark-o', 'disabled');
+    } else {
+      c.classList.remove('disabled');
+    }
+  });
+  turnLabel.textContent = current;
+  // highlight winning line if game over
+  const res = getWinner(board);
+  if(res){
+    if(res.winLine && res.winLine.length){
+      res.winLine.forEach(idx => {
+        const cell = boardEl.querySelector(`.cell[data-idx="${idx}"]`);
+        if(cell) cell.classList.add('win');
+      });
+    }
+  }
+}
+
+/* ---------------------------
+   Game logic helpers
+----------------------------*/
+function getWinner(state){
+  for(const line of wins){
+    const [a,b,c] = line;
+    if(state[a] && state[a] === state[b] && state[a] === state[c]){
+      return { winner: state[a], winLine: line.slice() };
+    }
+  }
+  if(state.every(Boolean)) return { winner: null, winLine: [] }; // draw
+  return null; // game not finished
+}
+
+function availableMoves(state){
+  return state.map((v,i)=> v ? null : i).filter(v=>v!==null);
+}
+
+/* ---------------------------
+   Minimax (perfect play)
+   returns { score, idx }
+   score: +10 for AI win, -10 for human win, 0 draw, with depth adjustments
+----------------------------*/
+function minimax(state, player, depth, aiSym, huSym){
+  const res = getWinner(state);
+  if(res){
+    if(res.winner === aiSym) return { score: 10 - depth };
+    if(res.winner === huSym) return { score: depth - 10 };
+    return { score: 0 };
+  }
+  const avail = availableMoves(state);
+  let best = (player === aiSym) ? { score: -Infinity } : { score: Infinity };
+  for(const idx of avail){
+    state[idx] = player;
+    const next = minimax(state, (player === 'X' ? 'O' : 'X'), depth + 1, aiSym, huSym);
+    state[idx] = null;
+    next.idx = idx;
+    if(player === aiSym){
+      if(next.score > best.score) best = next;
+    } else {
+      if(next.score < best.score) best = next;
+    }
+  }
+  return best;
+}
+
+/* ---------------------------
+   AI move selection by difficulty
+----------------------------*/
+function getBestMoveAI(state, aiSym, huSym){
+  // Hard: perfect
+  if(difficulty === 'hard'){
+    if(state.every(v=>v===null)) {
+      // take center if available
+      return 4;
+    }
+    const best = minimax(state.slice(), aiSym, 0, aiSym, huSym);
+    return (typeof best.idx === 'number') ? best.idx : availableMoves(state)[0];
+  }
+  // Medium: 50% optimal / 50% random
+  if(difficulty === 'medium'){
+    if(Math.random() < 0.5){
+      // optimal
+      if(state.every(v=>v===null)) return 4;
+      const best = minimax(state.slice(), aiSym, 0, aiSym, huSym);
+      return (typeof best.idx === 'number') ? best.idx : availableMoves(state)[0];
+    } else {
+      // random
+      const moves = availableMoves(state);
+      return moves[Math.floor(Math.random()*moves.length)];
+    }
+  }
+  // Easy: random
+  const moves = availableMoves(state);
+  return moves[Math.floor(Math.random()*moves.length)];
+}
+
+/* ---------------------------
+   Interaction: move, afterMove, win handling
+----------------------------*/
+function makeMove(idx, symbol){
+  if(board[idx] || getWinner(board)) return false;
+  board[idx] = symbol;
+  const cell = boardEl.querySelector(`.cell[data-idx="${idx}"]`);
+  if(cell){
+    const inner = cell.querySelector('.inner');
+    inner.textContent = symbol;
+    cell.classList.add('played', symbol === 'X' ? 'mark-x' : 'mark-o');
+    // animate
+    setTimeout(()=> cell.classList.add(symbol === 'X' ? 'mark-x' : 'mark-o'), 10);
+  }
+  if(soundToggle.checked) AudioEngine.clickSound();
+  return true;
+}
+
+function afterMove(){
+  renderBoard();
+  const res = getWinner(board);
+  if(res){
+    // finished
+    if(res.winner === 'X') scores.X++;
+    else if(res.winner === 'O') scores.O++;
+    else scores.D++;
+    saveScores();
+    updateScoresUI();
+    // sounds & highlight
+    if(soundToggle.checked){
+      if(res.winner) AudioEngine.winSound(); else AudioEngine.drawSound();
+    }
+    return;
+  }
+  // swap turn
+  current = (current === 'X' ? 'O' : 'X');
+  renderBoard();
+
+  // If PvC and it's computer's turn
+  if(mode === 'pvc' && current === computerSymbol){
+    // make AI move after small delay
+    setTimeout(() => {
+      const idx = getBestMoveAI(board, computerSymbol, playerSymbol);
+      makeMove(idx, computerSymbol);
+      afterMove();
+    }, 350);
+  }
+}
+
+/* ---------------------------
+   User events
+----------------------------*/
+function onCellClick(e){
+  const idx = Number(e.currentTarget.dataset.idx);
+  // ignore if occupied or game over
+  if(board[idx] || getWinner(board)) return;
+  // if PvC and it's not player's turn, ignore
+  if(mode === 'pvc' && current !== playerSymbol) return;
+  // place
+  if(makeMove(idx, current)){
+    afterMove();
+  }
+}
+
+/* ---------------------------
+   UI helpers
+----------------------------*/
+function updateScoresUI(){
+  scoreX.textContent = scores.X;
+  scoreO.textContent = scores.O;
+  scoreD.textContent = scores.D;
+  roundCountEl.textContent = round;
+}
+
+function resetRound(keepScores=false){
+  board = Array(9).fill(null);
+  // alternate starting player for variety
+  current = (round % 2 === 1 ? 'X' : 'O');
+  round++;
+  if(!keepScores){
+    // keep scores by default true; we keep them
+  }
+  saveScores();
+  renderBoard();
+  updateScoresUI();
+  // if pvc and computer starts, trigger AI
+  if(mode === 'pvc' && current === computerSymbol){
+    setTimeout(()=> {
+      const idx = getBestMoveAI(board, computerSymbol, playerSymbol);
+      makeMove(idx, computerSymbol);
+      afterMove();
+    }, 350);
+  }
+}
+
+function resetAll(){
+  scores = { X:0, O:0, D:0 };
+  round = 1;
+  saveScores();
+  resetRound(true);
+}
+
+/* ---------------------------
+   UI wiring: buttons & mode
+----------------------------*/
+modePVP.addEventListener('click', ()=>{
+  mode = 'pvp';
+  modePVP.classList.add('active'); modePVP.setAttribute('aria-selected','true');
+  modePVC.classList.remove('active'); modePVC.setAttribute('aria-selected','false');
+  chooseSymbolWrap.style.display = 'none';
+  difficultyWrap.style.display = 'none';
+  resetRound(true);
+});
+
+modePVC.addEventListener('click', ()=>{
+  mode = 'pvc';
+  modePVC.classList.add('active'); modePVC.setAttribute('aria-selected','true');
+  modePVP.classList.remove('active'); modePVP.setAttribute('aria-selected','false');
+  chooseSymbolWrap.style.display = 'flex';
+  difficultyWrap.style.display = 'block';
+  playerSymbol = symX.classList.contains('active') ? 'X' : 'O';
+  computerSymbol = (playerSymbol === 'X' ? 'O' : 'X');
+  resetRound(true);
+});
+
+symX.addEventListener('click', ()=>{
+  symX.classList.add('active'); symO.classList.remove('active');
+  playerSymbol = 'X'; computerSymbol = 'O';
+  if(mode === 'pvc') resetRound(true);
+});
+symO.addEventListener('click', ()=>{
+  symO.classList.add('active'); symX.classList.remove('active');
+  playerSymbol = 'O'; computerSymbol = 'X';
+  if(mode === 'pvc') resetRound(true);
+});
+
+diffBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    diffBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+    saveScores();
+  });
+});
+
+/* quick actions */
+btnResetRound.addEventListener('click', ()=> resetRound(true));
+btnResetAll.addEventListener('click', ()=> {
+  if(confirm('Reset scores and rounds?')) resetAll();
+});
+btnNext.addEventListener('click', ()=> resetRound(true));
+
+/* Keyboard shortucts */
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'r' || e.key === 'R') resetRound(true);
+  if(e.key === 'a' || e.key === 'A'){
+    if(confirm('Reset scores and rounds?')) resetAll();
+  }
+});
+
+/* ---------------------------
+   Initialization
+----------------------------*/
+function init(){
+  loadScores();
+  createBoard();
+  updateScoresUI();
+  renderBoard();
+  // default UI setup
+  chooseSymbolWrap.style.display = 'none';
+  difficultyWrap.style.display = 'none';
+  // apply difficulty button UI from loaded difficulty
+  diffBtns.forEach(b => b.classList.toggle('active', b.dataset.diff === difficulty));
+  // set player symbol UI from loaded
+  if(playerSymbol === 'X'){ symX.classList.add('active'); symO.classList.remove('active'); }
+  else { symX.classList.remove('active'); symO.classList.add('active'); }
+  // if pvc and computer starts
+  if(mode === 'pvc' && current === computerSymbol){
+    setTimeout(()=> {
+      const idx = getBestMoveAI(board, computerSymbol, playerSymbol);
+      makeMove(idx, computerSymbol);
+      afterMove();
+    }, 350);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
